@@ -1,0 +1,48 @@
+package main
+
+import "%s/internal"
+import (
+
+	"github.com/go-netcore/abs/server"
+	"github.com/go-netcore/configuration"
+	"github.com/go-netcore/core/logging"
+	"github.com/go-netcore/ghost"
+)
+
+func main() {
+	// create a host builder
+	builder := ghost.CreateDefaultWebHostBuilder()
+	// configure environment
+	builder.ConfigureEnvironment(func(environment ghost.IWebHostEnvironment) {
+		// default is 'development', can chose 'production'
+		environment.EnvironmentName().Set("development")
+	})
+	// configure global options here, By default, read the 'app.json' or
+	// 'app.dev.json' file in the program execution directory.
+	builder.ConfigureAppConfiguration(func(ctx ghost.IWebHostBuilderContext, c configuration.IConfigurationBuilder) {
+		// add other configuration file
+	})
+	// configure the options of default HTTP server 'banality'.
+	builder.ConfigureBanality(func(ctx ghost.IWebHostBuilderContext, options *server.Options) {
+		options.MaxConcurrentConnection().Set(1 << 32)
+		options.EnableLog().Set(true)
+		options.MaxResponseBufferSize().Set(1 << 21)
+	})
+	// configure the log level
+	builder.ConfigureLogging(func(options *logging.Options) {
+		// 4 level: DEBUG -> INFORMATION -> WARNING -> ERROR
+		options.SetLevel(logging.ERROR)
+	})
+	// enable the pprof tools
+	builder.UseDebug("development")
+	// configure HTTP server listening addresses
+    // calling this method will overwrite the setting in 'app.json' or 'app.dev.json' file,
+    // if app.json(app.dev.json) has 'server' section, omit here
+	builder.UseUrls("http://0.0.0.0:8080")
+	// configure using the specified startup file
+	builder.UseStartup(&internal.Startup{})
+	// build host instance
+	host := builder.Build()
+	// running app and blocking thread
+	host.Run()
+}

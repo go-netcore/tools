@@ -1,0 +1,17 @@
+package models
+
+
+// any object must have a constructor!!!
+
+type User struct {
+	Id				int64	`json:"id"`
+					// the 'from' attribute represents the field is a URL parameter.
+					// default is 'body'
+	UserName		string	`json:"username" from:"query"`
+					// the 'required' attribute represents that an exception will be thrown
+					// when the parameter does not have.
+	Password		string	`json:"password" from:"body"  required:"true"`
+}
+
+
+func (t *User) Ctor() {}

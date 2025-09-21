@@ -1,0 +1,30 @@
+package controller
+
+import (
+	"github.com/go-netcore/abs/security/authorization"
+	"github.com/go-netcore/mvc"
+)
+
+type HomeController struct {
+	mvc.Controller[*HomeController]
+}
+
+func (t *HomeController) Ctor() {}
+
+// Authorize is override method, specify the authorization type and
+// authorization policy of the current controller.
+// If this method is not overridden, the authorization type is anonymous
+// and the authorization policy is empty.
+//
+// this is an example, the same as the Cors method of ControllerBase
+func (t *HomeController) Authorize() (authorization.AuthorizeType, string) {
+	return authorization.AllowAnonymous, ""
+}
+
+func (t *HomeController) Routing(builder mvc.IControllerRouteBuilder) {
+	builder.AddGet(t.Index, true)
+}
+
+func (t *HomeController) Index() mvc.IActionResult {
+	return t.ViewWithData("https://doc.go-netcore.net")
+}

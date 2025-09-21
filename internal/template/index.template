@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GO-NETCORE Framework</title>
+    <link rel="stylesheet" type="text/css" href="~/css/site.css">
+    <link rel="icon" type="image/png" href="~/image/favicon-32x32.png" sizes="32x32" />
+    <link rel="icon" type="image/png" href="~/image/favicon-16x16.png" sizes="16x16" />
+    <script src="~/js/site.js"></script>
+</head>
+<body>
+    <div class="container">
+        <div class="title">
+            <h1 style="justify-content: center; align-content: center">Easily build Web application</h1>
+        </div>
+        <div class="title">
+            <p>Learn about <a style="color: #1b1b1b" href="{{.}}">building Web applications with GO-NETCORE framework</a>.</p>
+        </div>
+    </div>
+</body>
+<script>
+    window.onload = demo("{{.}}")
+</script>
+</html>

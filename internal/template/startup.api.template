@@ -1,0 +1,87 @@
+package internal
+
+import "%s/controller"
+import "time"
+import (
+	"github.com/go-netcore/abs/http"
+	"github.com/go-netcore/abs/security/claimTypes"
+	"github.com/go-netcore/ghost"
+	"github.com/go-netcore/ginject"
+	"github.com/go-netcore/mvc"
+	"github.com/go-netcore/security"
+	"github.com/go-netcore/security/authentication"
+	"github.com/go-netcore/security/authorization"
+	"github.com/go-netcore/security/jwt"
+	"github.com/go-netcore/swago"
+)
+
+type Startup struct {}
+
+func (t *Startup) Ctor() {}
+
+// ConfigureServices registers dependency services
+func (t *Startup) ConfigureServices(services ginject.IServiceCollection, ctx ghost.IWebHostBuilderContext) {
+	// register mvc components
+	mvc.AddMvc(func(builder mvc.IControllerBuilder) {
+		builder.AddController(&controller.UserController{})
+	}, false, services)
+	// register security components
+	security.AddAuthentication(func(options *authentication.Options) {
+		options.DefaultScheme = jwt.DefaultAuthenticationScheme
+		options.DefaultChallengeScheme = jwt.DefaultAuthenticationScheme
+		options.DefaultAuthenticateScheme = jwt.DefaultAuthenticationScheme
+	}, services).AddJwtBearer(func(options *jwt.BearerOptions) {
+	    // configure the JWT options
+		options.TokenValidationParameters = &jwt.TokenValidationParameters{
+			ValidateIssuer:   "api",
+			ValidIssuer: true,
+			ValidateAudience: "api",
+			ValidAudience: true,
+			IssuerSigningKey: "123465",
+			ValidateIssuerSigningKey: true,
+			ClockSkew: time.Hour * 1440,
+			ValidateLifetime: true,
+		}
+	})
+	security.AddAuthorization(func(options *authorization.Options) {
+	    // add a login policy for the user
+		options.AddPolicy(claimTypes.Role, func(policy authorization.IAuthorizationPolicyBuilder) {
+			policy.RequireUserName("admin1")
+		})
+	}, services)
+	// register API explorer components
+    swago.AddSwaggerGen(func(options *swago.SwaggerGenOptions) {
+        // with different version parameters, documents can be configured multiple times
+        options.SwaggerDoc(swago.ApiInfo{
+            Title:       "Swagger document",
+            Version:     "v1",
+            Description: "API explorer",
+        })
+        // configure only once
+        options.AddSecurityDefinition(swago.ApiSecurityScheme{
+            Type:        "apiKey",
+            Name:        "Authorization",
+            In:          swago.Header,
+            Description: "JWT authentication(the data in the header), Directly enter Bearer {token} in the box below",
+        })
+    }, services)
+}
+
+// Configure the pipeline
+func (t *Startup) Configure(app http.IApplicationBuilder, ctx ghost.IWebHostBuilderContext) {
+    // configure the environment in the main.go
+	if ctx.HostingEnvironment().EnvironmentName().Get() == "development" {
+		swago.UseSwagger(app)
+		swago.UseSwaggerUI("open api", app)
+	}
+	// enable the routing middleware
+	mvc.UseRouting(app)
+	// enable the security middleware
+	security.UseAuthentication(app)
+	security.UseAuthorization(app)
+	// configure endpoints
+	mvc.UseEndpoints(func(endpoints mvc.IEndpointRouteBuilder) {
+        // map all controllers to endpoints
+		endpoints.MapControllers()
+	}, app)
+}

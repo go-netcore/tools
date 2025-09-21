@@ -1,0 +1,122 @@
+package controller
+
+import "%s/models"
+import (
+	"github.com/go-netcore/abs/security/authorization"
+	"github.com/go-netcore/core"
+	"github.com/go-netcore/core/logging"
+	"github.com/go-netcore/mvc"
+	"github.com/go-netcore/options"
+	"github.com/go-netcore/security"
+	"github.com/go-netcore/security/jwt"
+	"github.com/go-netcore/security/jwt/jwtClaimNames"
+)
+
+type UserController struct {
+	mvc.ControllerBase[*UserController]
+	_options	*jwt.BearerOptions
+	_logger		logging.ILogger
+}
+
+func (t *UserController) Ctor() {}
+
+func (t *UserController) CtorLogger(logger logging.ILogger) {
+	t._logger = logger
+}
+
+func (t *UserController) CtorJwt(options options.IOptionsMonitor[*jwt.BearerOptions], logger logging.ILogger) {
+	t.CtorLogger(logger)
+	t._options = options.Get("Bearer")
+}
+
+// Authorize is override method, specify the authorization type and
+// authorization policy of the current controller.
+// If this method is not overridden, the authorization type is anonymous
+// and the authorization policy is empty.
+//
+// this is an example, the same as the Cors method of ControllerBase
+func (t *UserController) Authorize() (authorization.AuthorizeType, string) {
+	return authorization.AllowAnonymous, ""
+}
+
+// Cors is override method, specify the Cross-Origin Resource Sharing
+// policy of the current controller. If this method is not overridden,
+// the policy is empty.
+//
+// this is an example, the same as the Cors method of ControllerBase
+func (t *UserController) Cors() string {
+	return ""
+}
+
+// Routing sets routes of the current controller. this method must implement.
+func (t *UserController) Routing(builder mvc.IControllerRouteBuilder) {
+	// optional, specify the group of the current controller.
+	// If this is set, the route is '/api/Weather/...'
+	builder.AddGroup("api")
+	// add the 'Demo4Get' method as HTTP GET and specify authorization type as allowAnonymous.
+	// The route is '/api/Weather/Demo4Get'
+	builder.AddGet(t.Demo4Get, true)
+	// add the 'Demo4NoResult' method as HTTP GET and specify path for route.
+	// the route is '/api/Weather/update'
+	builder.AddGetWithUrl("update", t.Demo4NoResult, true)
+    // add the 'Demo4Post' method as HTTP POST and specify authorization type as allowAnonymous.
+	builder.AddPost(t.Demo4Post, false)
+	builder.AddPost(t.Login, true)
+    // optional, specify the  of the current controller.
+	builder.ApiExplorerSettings("v1", false)
+}
+
+// Demo4Get using specified type as return value. There are no
+// restrictions on method naming, it can be created according to
+// golang rules.  Same as below.
+func (t *UserController) Demo4Get() models.User  {
+	return models.User{ UserName: "admin", Password: "go-netcore"}
+}
+// Demo4Post using anonymous type as return value.
+func (t *UserController) Demo4Post(model *models.User) any  {
+	return struct {
+		Success bool
+		Message string
+	}{ true, "ok"}
+}
+
+// Demo4NoResult no return value, if no return value, the response
+// must be completed using the HTTP context.
+func (t *UserController) Demo4NoResult(model *models.User) {
+	// this is an example, on demand operation.
+	t.HttpContext().Get().Response().WriteAsync("ok", "text/plain", "utf-8", nil)
+}
+
+// Demo4ActionResult using mvc.IActionResult type as return value.
+func (t *UserController) Demo4ActionResult(model *models.User) mvc.IActionResult {
+	return t.JsonResult(model)
+}
+
+
+// Login generates the JWT token for example
+func (t *UserController) Login(model *models.User) models.Response[string] {
+	if model.UserName != "admin" || model.Password != "gonetcore" {
+		return models.Response[string]{
+			Success: false,
+			Code: 1001,
+			Data: "username or password error",
+		}
+	}
+	t.HttpContext().Get().User().Get().Claims()
+	// read JWT options, configure in startup file
+	handler := core.New[*jwt.SecurityTokenHandler]()
+	issuer := t._options.TokenValidationParameters.ValidateIssuer
+	audience := t._options.TokenValidationParameters.ValidateAudience
+	expires := t._options.TokenValidationParameters.ClockSkew
+	key := t._options.TokenValidationParameters.IssuerSigningKey
+	// use to authentication
+	claims := []*security.Claim{ core.New[*security.Claim](jwtClaimNames.Name, model.UserName) }
+	// generate JWT token
+	security := core.New[*jwt.SecurityToken](issuer, audience, claims, expires, core.New[*jwt.SigningCredentials](key, jwt.HmacSha256))
+	token := handler.Generate(*security, t._options)
+	return models.Response[string]{
+		Success: true,
+		Code: 1000,
+		Data: token,
+	}
+}

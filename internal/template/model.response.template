@@ -1,0 +1,11 @@
+package models
+
+// any object must have a constructor!!!
+
+type Response[T any] struct{
+	Success		bool	`json:"success"`
+	Code		int		`json:"code"`
+	Data		T		`json:"data"`
+}
+
+func (t *Response[T]) Ctor() {}
