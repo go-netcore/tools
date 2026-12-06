@@ -2,6 +2,9 @@ package main
 
 import "%s/internal"
 import (
+	"fmt"
+	"os"
+	"strings"
 
 	"github.com/go-netcore/abs/server"
 	"github.com/go-netcore/configuration"
@@ -12,10 +15,13 @@ import (
 func main() {
 	// create a host builder
 	builder := ghost.CreateDefaultWebHostBuilder()
-	// configure environment
+	// default to production; use GNC_ENVIRONMENT=development for local work.
+	environmentName := strings.TrimSpace(os.Getenv("GNC_ENVIRONMENT"))
+	if environmentName == "" {
+		environmentName = "production"
+	}
 	builder.ConfigureEnvironment(func(environment ghost.IWebHostEnvironment) {
-		// default is 'development', can chose 'production'
-		environment.EnvironmentName().Set("development")
+		environment.EnvironmentName().Set(environmentName)
 	})
 	// configure global options here, By default, read the 'app.json' or
 	// 'app.dev.json' file in the program execution directory.
@@ -33,16 +39,19 @@ func main() {
 		// 4 level: DEBUG -> INFORMATION -> WARNING -> ERROR
 		options.SetLevel(logging.ERROR)
 	})
-	// enable the pprof tools
+	// pprof is only enabled when the environment is explicitly development.
 	builder.UseDebug("development")
-	// configure HTTP server listening addresses
-    // calling this method will overwrite the setting in 'app.json' or 'app.dev.json' file,
-    // if app.json(app.dev.json) has 'server' section, omit here
-	builder.UseUrls("http://0.0.0.0:8080")
 	// configure using the specified startup file
 	builder.UseStartup(&internal.Startup{})
 	// build host instance
 	host := builder.Build()
-	// running app and blocking thread
-	host.Run()
+	// run the host and propagate startup/server failures to the process exit code.
+	task := host.RunAsync(nil)
+	task.Wait()
+	if failed, ok := task.(interface{ Error() error }); ok {
+		if runErr := failed.Error(); runErr != nil {
+			fmt.Fprintln(os.Stderr, runErr)
+			os.Exit(1)
+		}
+	}
 }

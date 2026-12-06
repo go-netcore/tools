@@ -7,7 +7,7 @@
       {
         "Scheme": "http",
         "Address": "0.0.0.0",
-        "Port": 80
+        "Port": 8080
       }
     ],
     "Certificate": {

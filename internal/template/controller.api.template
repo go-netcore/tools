@@ -2,7 +2,10 @@ package controller
 
 import "%s/models"
 import (
+	"os"
+	"time"
 	"github.com/go-netcore/abs/security/authorization"
+	"github.com/go-netcore/abs/security/claimTypes"
 	"github.com/go-netcore/core"
 	"github.com/go-netcore/core/logging"
 	"github.com/go-netcore/mvc"
@@ -70,7 +73,7 @@ func (t *UserController) Routing(builder mvc.IControllerRouteBuilder) {
 // restrictions on method naming, it can be created according to
 // golang rules.  Same as below.
 func (t *UserController) Demo4Get() models.User  {
-	return models.User{ UserName: "admin", Password: "go-netcore"}
+	return models.User{ UserName: "demo"}
 }
 // Demo4Post using anonymous type as return value.
 func (t *UserController) Demo4Post(model *models.User) any  {
@@ -95,7 +98,16 @@ func (t *UserController) Demo4ActionResult(model *models.User) mvc.IActionResult
 
 // Login generates the JWT token for example
 func (t *UserController) Login(model *models.User) models.Response[string] {
-	if model.UserName != "admin" || model.Password != "gonetcore" {
+	username := os.Getenv("GNC_DEMO_USERNAME")
+	password := os.Getenv("GNC_DEMO_PASSWORD")
+	if username == "" || password == "" {
+		return models.Response[string]{
+			Success: false,
+			Code: 1001,
+			Data: "demo login is disabled; set GNC_DEMO_USERNAME and GNC_DEMO_PASSWORD",
+		}
+	}
+	if model.UserName != username || model.Password != password {
 		return models.Response[string]{
 			Success: false,
 			Code: 1001,
@@ -107,13 +119,23 @@ func (t *UserController) Login(model *models.User) models.Response[string] {
 	handler := core.New[*jwt.SecurityTokenHandler]()
 	issuer := t._options.TokenValidationParameters.ValidateIssuer
 	audience := t._options.TokenValidationParameters.ValidateAudience
-	expires := t._options.TokenValidationParameters.ClockSkew
+	expires := time.Hour
 	key := t._options.TokenValidationParameters.IssuerSigningKey
 	// use to authentication
-	claims := []*security.Claim{ core.New[*security.Claim](jwtClaimNames.Name, model.UserName) }
+	claims := []*security.Claim{
+		core.New[*security.Claim](jwtClaimNames.Name, model.UserName),
+		core.New[*security.Claim](claimTypes.Role, "admin"),
+	}
 	// generate JWT token
 	security := core.New[*jwt.SecurityToken](issuer, audience, claims, expires, core.New[*jwt.SigningCredentials](key, jwt.HmacSha256))
-	token := handler.Generate(*security, t._options)
+	token, err := handler.GenerateWithError(*security, t._options)
+	if err != nil {
+		return models.Response[string]{
+			Success: false,
+			Code:    1002,
+			Data:    err.Error(),
+		}
+	}
 	return models.Response[string]{
 		Success: true,
 		Code: 1000,

@@ -1,7 +1,6 @@
 package internal
 
 import (
-	"errors"
 	"fmt"
 	"os"
 )
@@ -22,8 +21,11 @@ func (t *InitOptionsHandler) Get() context {
 }
 
 func (t *InitOptionsHandler) name(dest string) error {
+	if err := validateProjectName(dest); err != nil {
+		return err
+	}
 	if _, err := os.Stat(dest); err == nil || !os.IsNotExist(err) {
-		return errors.New(fmt.Sprintf("error: the project [%s] already exists", dest))
+		return fmt.Errorf("error: the project [%s] already exists", dest)
 	}
 	t._d = dest
 	return nil
