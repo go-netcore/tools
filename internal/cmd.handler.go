@@ -9,7 +9,7 @@ import (
 	"time"
 )
 import (
-	"github.com/go-netcore/cli"
+	"github.com/go-netcore/clix"
 	"github.com/go-netcore/core"
 )
 
@@ -19,7 +19,7 @@ var templates embed.FS
 type InitHandler struct {
 	_handler    *InitOptionsHandler
 	_progress   *ProgressHandler
-	_collection *cli.OptionsCollection
+	_collection *clix.OptionsCollection
 	_invokers   map[string]func(ctx context) error
 	_basePath   string
 	_mains      []string
@@ -33,12 +33,12 @@ func (t *InitHandler) Ctor() {
 	t._mains = []string{"p", "d_i", "d_c", "d_m", "f_main", "f_mod", "f_s", "f_a", "f_d", "f_cu", "f_mu", "f_mr"}
 	t._views = []string{"d_w", "d_wc", "d_wi", "d_wj", "d_v", "d_vh", "f_ch", "f_i", "f_css", "f_js", "f_f16", "f_f32"}
 }
-func (t *InitHandler) CtorOptions(h *InitOptionsHandler, c *cli.OptionsCollection) {
+func (t *InitHandler) CtorOptions(h *InitOptionsHandler, c *clix.OptionsCollection) {
 	t.Ctor()
 	t._handler = h
 	t._collection = c
 }
-func (t *InitHandler) Configure() (cli.IOptionsHandler[context], *cli.OptionsCollection) {
+func (t *InitHandler) Configure() (clix.IOptionsHandler[context], *clix.OptionsCollection) {
 	t._collection.Add("n", t._handler.name, "project name", true, true)
 	t._collection.Add("view", t._handler.view, "example template for creating MVC and page-view", false, false)
 	t._invokers["p"] = t.project
@@ -92,7 +92,7 @@ func (t *InitHandler) Invoke(ctx context) []any {
 	fmt.Println("Enjoy~")
 	return nil
 }
-func (t *InitHandler) Progress(c context, action func([]cli.ICommandProgressHandler)) {
+func (t *InitHandler) Progress(c context, action func([]clix.ICommandProgressHandler)) {
 	total := len(t._mains)
 	if c.view {
 		total += len(t._views)
@@ -103,7 +103,7 @@ func (t *InitHandler) Progress(c context, action func([]cli.ICommandProgressHand
 	t._progress.total = total
 	t._progress.enable = true
 	t._progress.Start()
-	action([]cli.ICommandProgressHandler{t._progress})
+	action([]clix.ICommandProgressHandler{t._progress})
 }
 func (t *InitHandler) Usage() string {
 	return "gnc init [options] [argument]"
